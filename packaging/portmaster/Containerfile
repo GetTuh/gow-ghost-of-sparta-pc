@@ -1,0 +1,157 @@
+# The PortMaster build environment: an x86-64 Debian 13 container that
+# cross-compiles for Linux on 64-bit ARM. scripts/build_portmaster.sh builds
+# it with the pins below and runs the build in it.
+#
+#   /opt/sysroot  Debian 11 arm64 (glibc 2.31): the oldest system the result
+#                 runs on. Its packages are only unpacked (dpkg-deb), so
+#                 no ARM code runs here.
+#                 Its /usr/lib: libc++ and libc++abi built against it, static.
+#                 Its /usr/local: Vulkan headers, SDL3 and FFmpeg.
+#   /opt/cross    compiler wrappers (clang 19 for aarch64-linux-gnu with the
+#                 sysroot and lld) and the CMake toolchain file.
+FROM docker.io/library/debian:trixie@sha256:1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9
+
+ARG DEBIAN_MIRROR=http://deb.debian.org/debian
+ARG LLVM_VERSION=19.1.7
+ARG LLVM_SHA256=82401fea7b79d0078043f7598b835284d6650a75b93e64b6f761ea7b63097501
+ARG VULKAN_HEADERS_URL
+ARG VULKAN_HEADERS_SHA256
+ARG SDL3_VERSION
+ARG SDL3_URL
+ARG SDL3_SHA256
+ARG FFMPEG_VERSION
+ARG FFMPEG_SHA256
+ARG FFMPEG_FLAGS
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        clang-19 lld-19 llvm-19 cmake ninja-build make pkg-config python3 glslang-tools \
+        debian-archive-keyring ca-certificates curl xz-utils ccache file git \
+    && rm -rf /var/lib/apt/lists/*
+
+# --- The arm64 sysroot -------------------------------------------------------
+# Headers and link-time libraries only: libc, libgcc, the kernel headers, and
+# what SDL3 needs to build its KMS/DRM, Vulkan, ALSA and udev support (it loads
+# all of them at run time).
+# apt resolves and downloads them as if for an empty arm64 system, with its own
+# state, apart from the container's.
+RUN apt_dir=/tmp/apt-arm64 \
+    && mkdir -p "$apt_dir/lists/partial" "$apt_dir/archives/partial" "$apt_dir/etc/preferences.d" /opt/sysroot \
+    && touch "$apt_dir/status" \
+    && echo "deb [arch=arm64 signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] $DEBIAN_MIRROR bullseye main" \
+        > "$apt_dir/etc/sources.list" \
+    && apt_opts="-o APT::Architecture=arm64 -o APT::Architectures=arm64 \
+        -o Dir::Etc::SourceList=$apt_dir/etc/sources.list -o Dir::Etc::SourceParts=/nonexistent \
+        -o Dir::Etc::Preferences=/nonexistent -o Dir::Etc::PreferencesParts=$apt_dir/etc/preferences.d \
+        -o Dir::State::Lists=$apt_dir/lists -o Dir::State::status=$apt_dir/status \
+        -o Dir::Cache::Archives=$apt_dir/archives -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= \
+        -o APT::Install-Recommends=false -o APT::Sandbox::User=root" \
+    && apt-get $apt_opts update \
+    && apt-get $apt_opts install -y --download-only \
+        libc6-dev libgcc-10-dev linux-libc-dev libdrm-dev libgbm-dev libegl-dev libgles-dev \
+        libasound2-dev libudev-dev libvulkan-dev \
+    && for deb in "$apt_dir"/archives/*.deb; do dpkg-deb -x "$deb" /opt/sysroot; done \
+    && rm -rf "$apt_dir" \
+    && python3 - <<'EOF'
+# Absolute symbolic links point into the build container; make them relative
+# to the sysroot.
+import os
+root = "/opt/sysroot"
+for base, dirs, files in os.walk(root):
+    for name in dirs + files:
+        path = os.path.join(base, name)
+        if os.path.islink(path):
+            target = os.readlink(path)
+            if target.startswith("/"):
+                os.unlink(path)
+                os.symlink(os.path.relpath(root + target, base), path)
+EOF
+
+# --- Compiler wrappers -------------------------------------------------------
+RUN mkdir -p /opt/cross/bin \
+    && printf '#!/bin/sh\nexec clang-19 --target=aarch64-linux-gnu --sysroot=/opt/sysroot -fuse-ld=lld "$@"\n' \
+        > /opt/cross/bin/aarch64-linux-gnu-clang \
+    && printf '#!/bin/sh\nexec clang++-19 --target=aarch64-linux-gnu --sysroot=/opt/sysroot -fuse-ld=lld -stdlib=libc++ "$@"\n' \
+        > /opt/cross/bin/aarch64-linux-gnu-clang++ \
+    && chmod 755 /opt/cross/bin/*
+COPY aarch64-linux.cmake /opt/cross/aarch64-linux.cmake
+
+# --- libc++, built against the sysroot's glibc --------------------------------
+# A libc++ from a newer system would call glibc 2.38's __isoc23_* functions.
+RUN cd /tmp \
+    && curl -fsSL -o llvm.tar.xz "https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/llvm-project-${LLVM_VERSION}.src.tar.xz" \
+    && echo "${LLVM_SHA256}  llvm.tar.xz" | sha256sum -c \
+    && tar -xJf llvm.tar.xz \
+        "llvm-project-${LLVM_VERSION}.src/runtimes" "llvm-project-${LLVM_VERSION}.src/cmake" \
+        "llvm-project-${LLVM_VERSION}.src/libcxx" "llvm-project-${LLVM_VERSION}.src/libcxxabi" \
+        "llvm-project-${LLVM_VERSION}.src/libunwind" "llvm-project-${LLVM_VERSION}.src/llvm/cmake" \
+        "llvm-project-${LLVM_VERSION}.src/llvm/utils" \
+    && cmake -S "llvm-project-${LLVM_VERSION}.src/runtimes" -B libcxx-build -G Ninja \
+        -DCMAKE_TOOLCHAIN_FILE=/opt/cross/aarch64-linux.cmake \
+        -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+        -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+        -DLIBCXX_ENABLE_SHARED=OFF -DLIBCXXABI_ENABLE_SHARED=OFF \
+        -DLIBCXX_STATICALLY_LINK_ABI_IN_STATIC_LIBRARY=ON \
+        -DLIBCXXABI_USE_LLVM_UNWINDER=OFF \
+        -DLIBCXX_INCLUDE_TESTS=OFF -DLIBCXXABI_INCLUDE_TESTS=OFF \
+        -DLIBCXX_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_TESTS=OFF \
+    && cmake --build libcxx-build \
+    && DESTDIR=/opt/sysroot cmake --install libcxx-build \
+    && rm -rf /tmp/*
+
+# --- Vulkan headers ----------------------------------------------------------
+# Debian 11's are 1.2.162; the renderer needs newer names. The loader to link
+# against stays Debian 11's libvulkan.so.1; the device brings its own.
+RUN cd /tmp \
+    && curl -fsSL -o vulkan-headers.tar.gz "$VULKAN_HEADERS_URL" \
+    && echo "${VULKAN_HEADERS_SHA256}  vulkan-headers.tar.gz" | sha256sum -c \
+    && mkdir src && tar -xzf vulkan-headers.tar.gz -C src --strip-components=1 \
+    && mkdir -p /opt/sysroot/usr/local/include \
+    && cp -r src/include/vulkan src/include/vk_video /opt/sysroot/usr/local/include/ \
+    && rm -rf /tmp/*
+
+ENV PKG_CONFIG_SYSROOT_DIR=/opt/sysroot \
+    PKG_CONFIG_LIBDIR=/opt/sysroot/usr/local/lib/pkgconfig:/opt/sysroot/usr/lib/aarch64-linux-gnu/pkgconfig:/opt/sysroot/usr/share/pkgconfig
+
+# --- SDL3 --------------------------------------------------------------------
+# No X11 or Wayland: handheld firmwares draw on the display directly (KMS/DRM).
+RUN cd /tmp \
+    && curl -fsSL -o sdl3.tar.gz "$SDL3_URL" \
+    && echo "${SDL3_SHA256}  sdl3.tar.gz" | sha256sum -c \
+    && tar -xzf sdl3.tar.gz \
+    && cmake -S "SDL3-${SDL3_VERSION}" -B sdl3-build -G Ninja \
+        -DCMAKE_TOOLCHAIN_FILE=/opt/cross/aarch64-linux.cmake \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib \
+        -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
+        -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_KMSDRM=ON -DSDL_VULKAN=ON -DSDL_OFFSCREEN=ON \
+        -DSDL_ALSA=ON -DSDL_PULSEAUDIO=OFF -DSDL_PIPEWIRE=OFF -DSDL_JACK=OFF -DSDL_SNDIO=OFF \
+        -DSDL_IBUS=OFF -DSDL_DBUS=OFF -DSDL_HIDAPI_LIBUSB=OFF -DSDL_UNIX_CONSOLE_BUILD=ON \
+    && cmake --build sdl3-build \
+    && DESTDIR=/opt/sysroot cmake --install sdl3-build \
+    && cp "SDL3-${SDL3_VERSION}/LICENSE.txt" /opt/sysroot/usr/local/lib/SDL3-LICENSE.txt \
+    && rm -rf /tmp/*
+
+# --- FFmpeg ------------------------------------------------------------------
+# The release and LGPL-only configuration PortableKit pins
+# (portablekit/cmake/FFmpeg.cmake), cross-compiled. The game uses it as a
+# system FFmpeg (PORTABLEKIT_FFMPEG=system) through pkg-config.
+RUN cd /tmp \
+    && curl -fsSL -o ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
+    && echo "${FFMPEG_SHA256}  ffmpeg.tar.xz" | sha256sum -c \
+    && tar -xJf ffmpeg.tar.xz && mkdir ffmpeg-build && cd ffmpeg-build \
+    && "../ffmpeg-${FFMPEG_VERSION}/configure" --prefix=/usr/local ${FFMPEG_FLAGS} \
+        --enable-cross-compile --target-os=linux --arch=aarch64 --cpu=cortex-a53 \
+        --cc=/opt/cross/bin/aarch64-linux-gnu-clang --host-cc=clang-19 \
+        --ar=llvm-ar-19 --nm=llvm-nm-19 --ranlib=llvm-ranlib-19 --strip=llvm-strip-19 \
+        --pkg-config=pkg-config \
+        | tee /tmp/ffmpeg-configure.log \
+    && grep -q '^License: LGPL version 2.1 or later$' /tmp/ffmpeg-configure.log \
+    && make -j"$(nproc)" && make install DESTDIR=/opt/sysroot \
+    && cp "../ffmpeg-${FFMPEG_VERSION}/COPYING.LGPLv2.1" /opt/sysroot/usr/local/lib/FFmpeg-COPYING.LGPLv2.1.txt \
+    && printf 'The FFmpeg libraries here (libavcodec, libavutil) are FFmpeg %s,\nunmodified, licensed under the GNU LGPL version 2.1 or later\n(FFmpeg-COPYING.LGPLv2.1.txt). They are dynamically linked.\n\nSource: https://ffmpeg.org/releases/ffmpeg-%s.tar.xz\nSHA-256: %s\nConfigured with: %s\n' \
+        "$FFMPEG_VERSION" "$FFMPEG_VERSION" "$FFMPEG_SHA256" "$FFMPEG_FLAGS" \
+        > /opt/sysroot/usr/local/lib/FFmpeg-SOURCE.txt \
+    && cd / && rm -rf /tmp/*
+
+ENV CCACHE_MAXSIZE=20G

@@ -13,11 +13,13 @@ portablekit_add_game(SpartaNative
     PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
     SOURCES host/sparta_profile.cpp host/sparta_keys.cpp)
 
-# The NDK's clang 18 (r27) crashes in its greedy register allocator on this
-# unit as --sparse-entries generates it; Apple clang compiles it. The basic
-# allocator compiles it, at a small cost to this one unit. If another unit
-# crashes the same way after the generator changes, add it here.
-if(ANDROID)
+# The NDK's clang 18 (r27) and LLVM's clang 19 for Linux on arm64 (the
+# PortMaster build) crash in their greedy register allocator on this unit as
+# --sparse-entries generates it; Apple clang compiles it. The basic allocator
+# compiles it, at a small cost to this one unit. If another unit crashes the
+# same way after the generator changes, add it here.
+if(ANDROID OR (CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$"
+               AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND NOT APPLE))
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/generated/generated_unit_0069.cpp"
         APPEND PROPERTY COMPILE_OPTIONS -mllvm -regalloc=basic)
 endif()

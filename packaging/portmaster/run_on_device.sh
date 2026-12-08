@@ -1,0 +1,39 @@
+#!/bin/sh
+# Starts the staged build on a handheld from a terminal, for testing before
+# the PortMaster package exists:
+#
+#   ./run.sh --install /path/to/image.iso --in-place   (once)
+#   ./run.sh [seconds]
+#
+# The game's data stays in data/ beside this script. With a number, the game
+# is stopped after that many seconds.
+here="$(cd "$(dirname "$0")" && pwd)"
+export LD_LIBRARY_PATH="$here/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export SPARTA_DATA_DIR="$here/data"
+# No window system: SDL keeps events and the gamepad, Vulkan draws on the
+# panel itself.
+export SDL_VIDEO_DRIVER=offscreen
+export SPARTA_VULKAN_DISPLAY=1
+# A Cortex-A53 cannot hold the game's 60 frames a second: record Vulkan on a
+# thread of its own (the driver spends much of its time in the kernel), let
+# the game's clock follow real time so it drops frames as on a PSP instead of
+# slowing down, and draw every frame it makes. Each can be overridden.
+export SPARTA_RENDER_THREAD="${SPARTA_RENDER_THREAD:-1}"
+export SPARTA_CATCH_UP="${SPARTA_CATCH_UP:-1}"
+export SPARTA_HALF_RATE="${SPARTA_HALF_RATE:-0}"
+mkdir -p "$SPARTA_DATA_DIR"
+cd "$here" || exit 1
+case "$1" in
+    --*) exec ./Sparta "$@" ;;
+esac
+if [ -n "$1" ]; then
+    ./Sparta --play &
+    pid=$!
+    sleep "$1"
+    kill "$pid" 2>/dev/null
+    sleep 2
+    kill -9 "$pid" 2>/dev/null
+    wait "$pid" 2>/dev/null
+    exit 0
+fi
+exec ./Sparta --play

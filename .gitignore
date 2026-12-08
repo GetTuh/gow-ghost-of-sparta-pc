@@ -11,3 +11,5 @@
 /out-release/
 /analysis/
 .DS_Store
+# Disc images kept beside the repository.
+*.iso
