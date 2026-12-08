@@ -21,6 +21,9 @@ export SPARTA_VULKAN_DISPLAY=1
 export SPARTA_RENDER_THREAD="${SPARTA_RENDER_THREAD:-1}"
 export SPARTA_CATCH_UP="${SPARTA_CATCH_UP:-1}"
 export SPARTA_HALF_RATE="${SPARTA_HALF_RATE:-0}"
+# Display lists on a thread of their own, beside the game: about 13 to 15.5 fps
+# in the first fight on the Smart Pro. 0 turns it off.
+export SPARTA_PARALLEL_LISTS="${SPARTA_PARALLEL_LISTS:-1}"
 mkdir -p "$SPARTA_DATA_DIR"
 cd "$here" || exit 1
 case "$1" in
