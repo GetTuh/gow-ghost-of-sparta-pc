@@ -1,0 +1,43 @@
+# Lessons learned
+
+The few things that mattered most in porting *Ghost of Sparta* with PortableKit, kept short for the next PSP God of War (or any PSP game on this framework). Details and numbers are in [PERFORMANCE.md](PERFORMANCE.md).
+
+## What made the biggest difference
+
+On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, roughly in order of effect:
+
+| Change | Effect |
+| --- | --- |
+| Free RAM on the device (250 MB of stale archives in a RAM-backed `/tmp`) | Multi-second hitches gone. Check `free` before benchmarking anything. |
+| PGO (`scripts/build_portmaster.sh --pgo-generate` / `--pgo-use`) | +17% fps. Re-record the profile after any change to the generated code's shape: a stale one quietly loses most of the next gain. Keep value profiling off (`-mllvm -disable-vp=true`). |
+| Cold, out-of-line slow paths for guest memory (`PSPRECOMP_AOT_COLD_SLOW_PATHS`) | Game thread 55.5 → 43.6 ms a frame |
+| Guest memory as one host window (`PSPRECOMP_AOT_MEMORY_WINDOW`, Linux) | Game thread 40.3 → 33.6 ms: every guest load and store is one host load or store, with no compare or call |
+| Display lists on their own thread (`SPARTA_PARALLEL_LISTS=1`) | 13 → 15.5 fps at the time |
+| Frame submit on its own thread (`SPARTA_SUBMIT_THREAD=1`) | The PowerVR driver blocks ~20 ms in `vkQueueSubmit`; this hides it |
+| Fewer render passes (extract-ahead copies) | GPU 36 → 33 ms. On a tiler each pass costs ~1.1 ms whatever its size. |
+| Shader variants (specialization constants for the fragment and vertex shaders) | GPU 34 → 29.5 ms |
+
+## Fixes worth knowing
+
+- **Black boxes and triangles on the panel:** the display engine blends the plane by per-pixel alpha, and the GE's alpha is PSP stencil. Fixed with an opaque alpha pass before present (`SPARTA_OPAQUE_PRESENT=0` turns it off).
+- **Staircase tearing in the intro:** the PowerVR driver ignores the acquire and present semaphores on a `VK_KHR_display` plane. Wait on an acquire fence and on the frame's fence before present (costs ~1 fps).
+- **Menu freeze with the submit thread:** a Vulkan queue must not be used from two threads at once. Drain the submit thread before anything else touches the queue, including ImGui's texture upload.
+- **Internal scale "auto"** takes the GPU from ~20 to ~95 ms a frame on a 1280×720 panel. Force 1× on small devices.
+- **Waits on the emulation thread starve the game:** a GE sync must wait as a kernel host wait, not a spin on the game's thread.
+
+## What did not pay (don't retry without a new reason)
+
+- **Guest registers in C++ locals** (`tools/perf/register_locals.py`), tried three times including with the memory window: static instruction counts drop up to 25%, but run time doesn't change. Static counts mislead.
+- **CPU-side cache of decoded vertices:** exact, but saves about what it costs. Skinning is the expensive part.
+- **Pinning threads to cores, a higher CPU clock** (2.0 GHz): almost nothing.
+- **A render thread** without a submit thread: correct, no gain on its own.
+
+## How to work
+
+- **Compare like with like.** Run the old and new builds back to back, the same binary with an off switch where possible. A warm device (65 °C+) loses ~1 fps, and single runs vary by ±1 fps.
+- **Correctness first, on the PC.** A scripted run with captures every N frames plus an audio dump (`SPARTA_AUDIO_DUMP`) must be byte-identical with and without the change. The game is deterministic there, so any difference is a bug: it caught a code-rewrite bug that looked fine on screen.
+- **GPU synchronization:** run the PC build under `VK_LAYER_KHRONOS_validation` with synchronization validation (`VK_KHRONOS_VALIDATION_VALIDATE_SYNC=true`). Plant a deliberate hazard once to prove the layer is really checking.
+- **Profile on the device** with `tools/perf/sampler.c` (LD_PRELOAD) and `sampler_report.py`. The PC's profile shape is different.
+- **Trace before guessing:** `SPARTA_TRACE_GPU_PASSES=1` (GPU time per pass and the gaps), `SPARTA_TRACE_PASSES=1` (why each pass ends), `SPARTA_TRACE_STALLS=1` (where the CPU waits).
+- **Device hygiene:** every Remote Terminal call leaves a zombie shell (thousands lag the console until a reboot). Batch commands. Never leave a test build installed as `Sparta`. Put a time limit on every wait.
+- **Know the ceiling.** PPSSPP on the same device gives 11–14 fps in game; the port is ahead of it, so the hardware sets the limit.
