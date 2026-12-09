@@ -24,7 +24,7 @@ import sys
 
 ENTRY = '_entry(CorpusRuntime &rt, AllegrexContext &ctx, std::uint16_t direct_entry_id'
 ANCHOR = '    std::uint32_t entry_id = direct_entry_id;\n'
-CALL = re.compile(r'rt\.(invoke_chained_direct|invoke_chained_call|interpret|unsupported)\b')
+CALL = re.compile(r'rt\.(invoke_chained_direct|invoke_chained_call|interpret|execute_extra_instruction|unsupported)\b')
 
 
 def entry_function(src):
@@ -58,6 +58,8 @@ def wrap_calls(text, spill, reload):
         pre = f'({spill}), ' if spill else ''
         if m.group(1) == 'unsupported':
             out.append(f'({pre}{call})')
+        elif m.group(1) == 'execute_extra_instruction':  # returns nothing
+            out.append(f'({pre}{call}, {reload})')
         else:
             out.append(f'({pre}sync_r = {call}, {reload}, sync_r)')
         i = j
@@ -82,7 +84,8 @@ def per_block(func):
     for name, body in zip(parts[1::2], parts[2::2]):
         used = sorted({int(n) for n in re.findall(r'ctx\.gpr\[(\d+)\]', body)})
         written = sorted({int(n) for n in re.findall(r'ctx\.gpr\[(\d+)\] = ', body)})
-        if not used:
+        # execute_signed_add reads and writes ctx.gpr by index itself.
+        if not used or 'ctx.execute_signed_add(' in body:
             out.append(f'{name}:\n{body}')
             continue
         body = re.sub(r'ctx\.gpr\[(\d+)\]', r'b\1', body)

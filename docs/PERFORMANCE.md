@@ -16,7 +16,7 @@ The framework changes live in PortableKit (`portablekit/`, the fork's `sparta` b
 | 1b | Recompiler: return hints (`--return-hints`), memory view in a local | **Done, released in 0.1.5** | A further −3.2%: −9.6% in all against 0.1.4 |
 | 2 | Fewer render target copies on the GPU | To do | Needed for ×3 on the phone |
 | 3 | Cache of static vertices | **CPU-side cache tried in Olympus: does not pay** (see [item 3](#3-cache-of-static-vertices)); a GPU-resident one is still open | — |
-| 4 | Recompiler: guest registers in locals | **Experiment done: does not pay as planned** (see [item 4](#4-guest-registers-in-locals-experiment-done)) | Static: more instructions and spills, not fewer |
+| 4 | Recompiler: guest registers in locals | **Closed: no gain on the console even with 4b** (see item 4b) (see [item 4](#4-guest-registers-in-locals-experiment-done)) | Static: more instructions and spills, not fewer |
 | 4b | Guest memory accesses without a call in them | **Done for Linux** (PortableKit `PSPRECOMP_AOT_MEMORY_WINDOW`, on in the PortMaster build) | TrimUI Smart Pro fight: game thread 40.3 → 33.6 ms a frame (−17%); x86-64: 3.06 → 2.47 ms |
 | 5 | Small per-draw costs in the renderer | **Partly done** (PortableKit `73a6d93`: list reads, triangle indices); **Sparta not rebuilt with it yet** | Measured in Olympus: ~0.6 ms a frame |
 
@@ -201,6 +201,7 @@ PortableKit's `PSPRECOMP_AOT_MEMORY_WINDOW` (CMake option, Linux and Android onl
 - Checked on x86-64: the same scripted run with and without it, 15 captures and 183 s of mixed audio byte-identical; PortableKit's 21 tests pass both ways.
 - On the console its PGO profile must be recorded again (`--pgo-generate`, the fight, `llvm-profdata-19 merge`): with the old profile 277 functions mismatched and the game thread gained only 4%. With a new one (`build/portmaster/pgo/sparta-win.profdata`), 40.3 → 33.6 ms; back to back on a warm console 41.1 → 34.8 ms, 22.0 → 22.6 fps. GPU time rose by 3 ms a frame in both runs with it (shared memory bus, presumably), and the GPU now limits the fight.
 - Item 4 (guest registers in locals) can now be measured again: with call-free accesses, `register_locals.py blocks` on unit 0003 for arm64 gave 19 968 instructions and 181 stack loads/stores, against 21 564 and 588 without locals.
+- **Item 4 measured again on top of it (2026-12-10): no gain.** `register_locals.py blocks` applied to all 254 units (blocks that call `ctx.execute_signed_add`, which reads and writes `ctx.gpr` itself, left alone), with the window on and a PGO profile recorded for it. On x86-64 the same scripted run gave 18 byte-identical captures and 205 s of byte-identical audio. Statically, arm64: unit 0003 25 505 → 19 968 instructions, 0180 36 523 → 27 252, but 0000 −4% and 0163 +5%. On the TrimUI Smart Pro, alternating runs in the fight: game thread 33.1 and 33.3 ms as built, 32.0 and 33.3 ms with locals, fps unchanged. With the window, the compiler already keeps what a block uses in registers; per-block locals only add loads at block starts. Item 4 is closed.
 
 ### 5. Small per-draw costs
 
