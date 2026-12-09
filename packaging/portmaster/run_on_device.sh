@@ -22,8 +22,10 @@ export SPARTA_RENDER_THREAD="${SPARTA_RENDER_THREAD:-1}"
 export SPARTA_CATCH_UP="${SPARTA_CATCH_UP:-1}"
 export SPARTA_HALF_RATE="${SPARTA_HALF_RATE:-0}"
 # Display lists on a thread of their own, beside the game: about 13 to 15.5 fps
-# in the first fight on the Smart Pro. 0 turns it off.
-export SPARTA_PARALLEL_LISTS="${SPARTA_PARALLEL_LISTS:-1}"
+# in the first fight on the Smart Pro, but the game rewrites some of what a list
+# reads before the list is done (black triangles; <prefix>_TRACE_LIST_HAZARDS).
+# Off until that is handled; 1 turns it on.
+export SPARTA_PARALLEL_LISTS="${SPARTA_PARALLEL_LISTS:-0}"
 # The PSP's own resolution: "auto" picks a multiple of it for the 1280x720
 # panel, which this GPU cannot draw in time.
 export SPARTA_INTERNAL_SCALE="${SPARTA_INTERNAL_SCALE:-1}"
