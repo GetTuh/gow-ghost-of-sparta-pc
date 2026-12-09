@@ -44,6 +44,7 @@ cmake -S "$repo_dir" -B "$build" -G Ninja \
     -DPSPRECOMP_GENERATED_JOBS="$jobs" \
     -DPSPRECOMP_AOT_COLD_SLOW_PATHS=ON \
     -DPSPRECOMP_AOT_ASSUME_NO_WRITE_WATCH=ON \
+    -DPSPRECOMP_AOT_MEMORY_WINDOW="${MEMORY_WINDOW:-ON}" \
     -DPSPRECOMP_AOT_PRODUCTION_FASTPATHS=ON -DPORTMASTER_PGO_FLAGS="$pgo_flags" \
     -DCMAKE_PROJECT_Sparta_INCLUDE="$repo_dir/packaging/portmaster/pgo.cmake" | tee "$work/configure.log"
 # A build without the renderer or without music would configure fine; refuse it.

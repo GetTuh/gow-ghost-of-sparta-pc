@@ -106,5 +106,5 @@ mkdir -p "$work/home"
     -v "$repo_dir:$repo_dir" -w "$repo_dir" \
     -e HOME="$work/home" -e CCACHE_DIR="$work/ccache" \
     -e PORTMASTER_WORK="$work" -e PORTMASTER_JOBS="$jobs" -e PORTMASTER_GAME="$repo_dir" \
-    -e PORTMASTER_PGO="$pgo" -e PORTMASTER_PGO_RESOURCE_DIR="$pgo_runtime" \
+    -e MEMORY_WINDOW="${MEMORY_WINDOW:-ON}" -e PORTMASTER_PGO="$pgo" -e PORTMASTER_PGO_RESOURCE_DIR="$pgo_runtime" \
     "$image" bash "$packaging/build_in_container.sh"

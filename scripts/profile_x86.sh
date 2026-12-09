@@ -34,13 +34,16 @@ case "${1:-}" in
 build)
     jobs=4
     [[ "${2:-}" == --jobs ]] && jobs="$3"
+    # MEMORY_WINDOW=1: the guest memory window (PSPRECOMP_AOT_MEMORY_WINDOW), in a build directory of its own.
+    suffix=""; extra=""
+    [[ "${MEMORY_WINDOW:-0}" == 1 ]] && suffix="-window" && extra="-DPSPRECOMP_AOT_MEMORY_WINDOW=ON"
     in_container "$image" bash -c "
         set -e
         unset PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR
-        CC=clang-19 CXX=clang++-19 cmake -S . -B '$work/x86' -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DPORTABLEKIT_FFMPEG=system -DPSPRECOMP_GENERATED_JOBS=$jobs > '$work/x86-configure.log'
+        CC=clang-19 CXX=clang++-19 cmake -S . -B '$work/x86$suffix' -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DPORTABLEKIT_FFMPEG=system -DPSPRECOMP_GENERATED_JOBS=$jobs $extra > '$work/x86-configure.log'
         grep -q 'SpartaNative: Vulkan renderer enabled' '$work/x86-configure.log'
-        cmake --build '$work/x86' --target SpartaNative -j $jobs"
+        cmake --build '$work/x86$suffix' --target SpartaNative -j $jobs"
     ;;
 install)
     image_path="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"

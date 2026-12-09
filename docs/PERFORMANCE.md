@@ -17,7 +17,7 @@ The framework changes live in PortableKit (`portablekit/`, the fork's `sparta` b
 | 2 | Fewer render target copies on the GPU | To do | Needed for ×3 on the phone |
 | 3 | Cache of static vertices | **CPU-side cache tried in Olympus: does not pay** (see [item 3](#3-cache-of-static-vertices)); a GPU-resident one is still open | — |
 | 4 | Recompiler: guest registers in locals | **Experiment done: does not pay as planned** (see [item 4](#4-guest-registers-in-locals-experiment-done)) | Static: more instructions and spills, not fewer |
-| 4b | Guest memory accesses without a call in them | To decide — what item 4 needs first | Not measured |
+| 4b | Guest memory accesses without a call in them | **Done for Linux** (PortableKit `PSPRECOMP_AOT_MEMORY_WINDOW`, on in the PortMaster build) | TrimUI Smart Pro fight: game thread 40.3 → 33.6 ms a frame (−17%); x86-64: 3.06 → 2.47 ms |
 | 5 | Small per-draw costs in the renderer | **Partly done** (PortableKit `73a6d93`: list reads, triangle indices); **Sparta not rebuilt with it yet** | Measured in Olympus: ~0.6 ms a frame |
 
 ## Start here (state on 2026-10-15)
@@ -192,6 +192,15 @@ Other loads (from `ctx` and guest memory) fall with `blocks` (arm64: −22% and 
 **Why.** A unit has about 2000 calls, nearly all of them the slow paths of guest loads and stores, inlined at every access. A value that must survive a call needs a callee-saved register or a stack slot; with 32 guest registers live, there are not enough of the first (8 on Win64 x86-64, 10 on arm64), so locals end up on the stack, which is no cheaper than `ctx`. As generated, the compiler simply reloads from `ctx` after a call, and `ctx` acts as the spill area. On x86-64 the same pressure shows in the code as generated: the view's fields (`ram_data_`, `owner_`, `slow_`, the write-watch flag) are spilled and reloaded about 1400 times each in unit 0172, which is what `cold` recovers part of.
 
 **What it means.** Item 4 needs guest memory accesses with no call in them first (item 4b): for example the PSP's address space reserved as one block of host memory, with what the fast path does not cover (EDRAM, unmapped addresses, write-watched pages) caught by page protection and a fault handler instead of a compare and a call, as PPSSPP and Dolphin do. That is a framework-wide change with its own risks (fault handling on every platform, Android included). The static counts here cannot say what it would gain at run time; measure the phone first (`scripts/bench_android.sh`, cycles in recompiled code), since Windows has time to spare. `cold` alone is a small, safe change worth a run-time measurement on the phone; on Windows its effect would be lost in the run-to-run spread (`guest` 2.91 and 3.12 ms in two runs of the same build).
+
+### 4b. Guest memory accesses without a call in them (done for Linux, 2026-12-09)
+
+PortableKit's `PSPRECOMP_AOT_MEMORY_WINDOW` (CMake option, Linux and Android only) keeps guest memory in one host reservation laid out like the PSP's address space: RAM at 0x08000000, EDRAM at 0x04000000 mapped four times from one shared file (so its mirrors, and accesses that cross a mirror's end, behave as on the PSP), the scratchpad at 0x00010000, everything else inaccessible. A generated load or store is the address with its cache bits masked, added to the window's base: no compare, no call. An address with no memory behind it faults instead of throwing "outside PSP RAM", which only a broken access does.
+
+- `scripts/build_portmaster.sh` builds with it on (`MEMORY_WINDOW=OFF` turns it off); `MEMORY_WINDOW=1 scripts/profile_x86.sh build` builds `build/portmaster/x86-window`.
+- Checked on x86-64: the same scripted run with and without it, 15 captures and 183 s of mixed audio byte-identical; PortableKit's 21 tests pass both ways.
+- On the console its PGO profile must be recorded again (`--pgo-generate`, the fight, `llvm-profdata-19 merge`): with the old profile 277 functions mismatched and the game thread gained only 4%. With a new one (`build/portmaster/pgo/sparta-win.profdata`), 40.3 → 33.6 ms; back to back on a warm console 41.1 → 34.8 ms, 22.0 → 22.6 fps. GPU time rose by 3 ms a frame in both runs with it (shared memory bus, presumably), and the GPU now limits the fight.
+- Item 4 (guest registers in locals) can now be measured again: with call-free accesses, `register_locals.py blocks` on unit 0003 for arm64 gave 19 968 instructions and 181 stack loads/stores, against 21 564 and 588 without locals.
 
 ### 5. Small per-draw costs
 
