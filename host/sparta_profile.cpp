@@ -98,6 +98,10 @@ const GameProfile &game() {
         .frame_writeback = false,
         // START skips the game's pre-rendered movies.
         .start_skips_movies = true,
+        // The Sony, Santa Monica and Ready at Dawn screens take about 930
+        // flips, timed by frames, and no button skips them: run them fast up
+        // to the last one's fade.
+        .intro_fast_forward_flips = 900u,
 
         // A European console: English, confirm on cross.
         .system_language = 1u,

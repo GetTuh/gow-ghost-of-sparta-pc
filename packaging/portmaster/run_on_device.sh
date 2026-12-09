@@ -24,6 +24,9 @@ export SPARTA_HALF_RATE="${SPARTA_HALF_RATE:-0}"
 # Display lists on a thread of their own, beside the game: about 13 to 15.5 fps
 # in the first fight on the Smart Pro. 0 turns it off.
 export SPARTA_PARALLEL_LISTS="${SPARTA_PARALLEL_LISTS:-1}"
+# The PSP's own resolution: "auto" picks a multiple of it for the 1280x720
+# panel, which this GPU cannot draw in time.
+export SPARTA_INTERNAL_SCALE="${SPARTA_INTERNAL_SCALE:-1}"
 mkdir -p "$SPARTA_DATA_DIR"
 cd "$here" || exit 1
 case "$1" in
