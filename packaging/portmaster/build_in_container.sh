@@ -28,7 +28,10 @@ cmake -S "$repo_dir" -B "$build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DPORTABLEKIT_RELEASE=ON \
     -DPORTABLEKIT_FFMPEG=system \
-    -DPSPRECOMP_GENERATED_JOBS="$jobs" | tee "$work/configure.log"
+    -DPSPRECOMP_GENERATED_JOBS="$jobs" \
+    -DPSPRECOMP_AOT_COLD_SLOW_PATHS=ON \
+    -DPSPRECOMP_AOT_ASSUME_NO_WRITE_WATCH=ON \
+    -DPSPRECOMP_AOT_PRODUCTION_FASTPATHS=ON | tee "$work/configure.log"
 # A build without the renderer or without music would configure fine; refuse it.
 for feature in "SpartaNative: Vulkan renderer enabled" "from the system; music and movies enabled"; do
     grep -q "$feature" "$work/configure.log" || fail "configure did not report '$feature'"
