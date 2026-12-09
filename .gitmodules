@@ -1,4 +1,4 @@
 [submodule "portablekit"]
 	path = portablekit
-	url = https://github.com/arnaldolima1/PortableKit.git
-	branch = sparta
+	url = https://github.com/GetTuh/PortableKit.git
+	branch = portmaster-rt
