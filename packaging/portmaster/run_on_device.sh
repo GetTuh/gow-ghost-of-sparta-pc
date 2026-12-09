@@ -21,10 +21,13 @@ export SPARTA_VULKAN_DISPLAY=1
 export SPARTA_RENDER_THREAD="${SPARTA_RENDER_THREAD:-1}"
 export SPARTA_CATCH_UP="${SPARTA_CATCH_UP:-1}"
 export SPARTA_HALF_RATE="${SPARTA_HALF_RATE:-0}"
-# Display lists on a thread of their own, beside the game: about 13 to 15.5 fps
-# in the first fight on the Smart Pro, but the game rewrites some of what a list
-# reads before the list is done (black triangles; <prefix>_TRACE_LIST_HAZARDS).
-# Off until that is handled; 1 turns it on.
+# The frame's submit and present on a thread of their own: the PowerVR driver
+# blocks in vkQueueSubmit for about half a frame, which then overlaps the
+# recording of the next one (first fight 24.3 to 24.6 fps).
+export SPARTA_SUBMIT_THREAD="${SPARTA_SUBMIT_THREAD:-1}"
+# Display lists on a thread of their own, beside the game. The black triangles
+# once blamed on it were the display blending by the picture's alpha, since
+# fixed. Off until it has been played more; 1 turns it on.
 export SPARTA_PARALLEL_LISTS="${SPARTA_PARALLEL_LISTS:-0}"
 # The PSP's own resolution: "auto" picks a multiple of it for the 1280x720
 # panel, which this GPU cannot draw in time.
