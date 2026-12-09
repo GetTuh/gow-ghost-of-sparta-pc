@@ -203,6 +203,10 @@ PortableKit's `PSPRECOMP_AOT_MEMORY_WINDOW` (CMake option, Linux and Android onl
 - Item 4 (guest registers in locals) can now be measured again: with call-free accesses, `register_locals.py blocks` on unit 0003 for arm64 gave 19 968 instructions and 181 stack loads/stores, against 21 564 and 588 without locals.
 - **Item 4 measured again on top of it (2026-12-10): no gain.** `register_locals.py blocks` applied to all 254 units (blocks that call `ctx.execute_signed_add`, which reads and writes `ctx.gpr` itself, left alone), with the window on and a PGO profile recorded for it. On x86-64 the same scripted run gave 18 byte-identical captures and 205 s of byte-identical audio. Statically, arm64: unit 0003 25 505 → 19 968 instructions, 0180 36 523 → 27 252, but 0000 −4% and 0163 +5%. On the TrimUI Smart Pro, alternating runs in the fight: game thread 33.1 and 33.3 ms as built, 32.0 and 33.3 ms with locals, fps unchanged. With the window, the compiler already keeps what a block uses in registers; per-block locals only add loads at block starts. Item 4 is closed.
 
+### Precise image barriers (done, 2026-12-10)
+
+Every image layout transition in the renderer was a barrier from all commands to all commands. PortableKit now gives each one the stages and accesses of its layouts (`<prefix>_FULL_BARRIERS=1` restores the old ones). Synchronization validation on x86-64 reports nothing over 240 s of play and catches a planted missing barrier. On the TrimUI Smart Pro, the same binary alternated: GPU 37.6 / 39.1 → 32.2 / 32.9 ms a frame, fps 22.1 → 23.05 average. The game thread (~34 ms) is the limit again.
+
 ### 5. Small per-draw costs
 
 From the profiles, each worth a few tenths of a millisecond:

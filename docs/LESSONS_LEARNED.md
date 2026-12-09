@@ -16,6 +16,7 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 | Frame submit on its own thread (`SPARTA_SUBMIT_THREAD=1`) | The PowerVR driver blocks ~20 ms in `vkQueueSubmit`; this hides it |
 | Fewer render passes (extract-ahead copies) | GPU 36 → 33 ms. On a tiler each pass costs ~1.1 ms whatever its size. |
 | Shader variants (specialization constants for the fragment and vertex shaders) | GPU 34 → 29.5 ms |
+| Precise image barriers (each layout change waits only for the stages it needs, not all commands) | GPU 38.4 → 32.6 ms. Full barriers serialize a tiler's passes. |
 
 ## Fixes worth knowing
 
