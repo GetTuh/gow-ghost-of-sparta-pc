@@ -9,8 +9,21 @@ set -euo pipefail
 repo_dir="${PORTMASTER_GAME:?}"
 work="${PORTMASTER_WORK:?}"
 jobs="${PORTMASTER_JOBS:-4}"
+pgo="${PORTMASTER_PGO:-}"
 build="$work/build"
-stage="$work/stage/sparta"
+stage_root="$work/stage"
+pgo_flags=""
+if [[ "$pgo" == generate ]]; then
+    build="$work/build-pgo-gen"
+    stage_root="$work/stage-pgo-gen"
+    # No value profiling: it calls the runtime at every indirect call, which
+    # recompiled code makes constantly, and slowed the game to a crawl.
+    pgo_flags="-fprofile-generate -mllvm -disable-vp=true -resource-dir=${PORTMASTER_PGO_RESOURCE_DIR:?}"
+elif [[ -n "$pgo" ]]; then
+    [[ -f "$pgo" ]] || { echo "error: no profile $pgo" >&2; exit 1; }
+    pgo_flags="-fprofile-use=$pgo -mllvm -disable-vp=true -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date"
+fi
+stage="$stage_root/sparta"
 sysroot=/opt/sysroot
 deps="$sysroot/usr/local/lib"
 
@@ -31,7 +44,8 @@ cmake -S "$repo_dir" -B "$build" -G Ninja \
     -DPSPRECOMP_GENERATED_JOBS="$jobs" \
     -DPSPRECOMP_AOT_COLD_SLOW_PATHS=ON \
     -DPSPRECOMP_AOT_ASSUME_NO_WRITE_WATCH=ON \
-    -DPSPRECOMP_AOT_PRODUCTION_FASTPATHS=ON | tee "$work/configure.log"
+    -DPSPRECOMP_AOT_PRODUCTION_FASTPATHS=ON -DPORTMASTER_PGO_FLAGS="$pgo_flags" \
+    -DCMAKE_PROJECT_Sparta_INCLUDE="$repo_dir/packaging/portmaster/pgo.cmake" | tee "$work/configure.log"
 # A build without the renderer or without music would configure fine; refuse it.
 for feature in "SpartaNative: Vulkan renderer enabled" "from the system; music and movies enabled"; do
     grep -q "$feature" "$work/configure.log" || fail "configure did not report '$feature'"
@@ -87,5 +101,5 @@ for binary in "$stage/Sparta" "$stage"/lib/*.so*; do needed "$binary"; done |
 glibc_floor="$(for binary in "$stage/Sparta" "$stage"/lib/*.so*; do llvm-readelf-19 -V "$binary"; done |
     grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
 echo "Newest glibc symbol version needed: $glibc_floor"
-echo "$glibc_floor" > "$work/stage/glibc-floor.txt"
+echo "$glibc_floor" > "$stage_root/glibc-floor.txt"
 du -sh "$stage"

@@ -19,15 +19,25 @@
 #
 #   --jobs N      parallel compile jobs (default: the number of CPUs)
 #   --image-only  build the container and stop
+#   --pgo-generate  build a program that records a profile of the code it
+#                 runs (profile-guided optimization), in
+#                 build/portmaster/build-pgo-gen and stage-pgo-gen. Run it with
+#                 LLVM_PROFILE_FILE set and end it with the input script's
+#                 quit: the profile is written as the program exits. Merge the
+#                 .profraw files with llvm-profdata-19 merge, in the container.
+#   --pgo-use FILE  build with that merged profile (a path in this checkout)
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
 jobs="$(nproc)"
 image_only=0
+pgo=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --jobs) jobs="${2:?--jobs needs a value}"; shift 2 ;;
         --image-only) image_only=1; shift ;;
+        --pgo-generate) pgo=generate; shift ;;
+        --pgo-use) pgo="$(realpath "${2:?--pgo-use needs a file}")"; shift 2 ;;
         -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
@@ -80,9 +90,21 @@ fi
 
 user_args=(--user "$(id -u):$(id -g)")
 [[ "$container" == podman ]] && user_args=(--userns=keep-id)
+
+# The aarch64 profile runtime --pgo-generate links, built once.
+pgo_runtime="$work/pgo/rt"
+if [[ "$pgo" == generate && ! -f "$pgo_runtime/lib/linux/libclang_rt.profile-aarch64.a" ]]; then
+    llvm_arg() { sed -n "s/^ARG $1=\(.*\)\$/\1/p" "$packaging/Containerfile" | head -1; }
+    mkdir -p "$work/pgo"
+    "$container" run --rm "${user_args[@]}" --security-opt label=disable -v "$repo_dir:$repo_dir" -w "$repo_dir" \
+        "$image" bash "$packaging/build_profile_runtime.sh" "$pgo_runtime" \
+        "$(llvm_arg LLVM_VERSION)" "$(llvm_arg LLVM_SHA256)"
+fi
+
 mkdir -p "$work/home"
 "$container" run --rm "${user_args[@]}" --security-opt label=disable \
     -v "$repo_dir:$repo_dir" -w "$repo_dir" \
     -e HOME="$work/home" -e CCACHE_DIR="$work/ccache" \
     -e PORTMASTER_WORK="$work" -e PORTMASTER_JOBS="$jobs" -e PORTMASTER_GAME="$repo_dir" \
+    -e PORTMASTER_PGO="$pgo" -e PORTMASTER_PGO_RESOURCE_DIR="$pgo_runtime" \
     "$image" bash "$packaging/build_in_container.sh"
