@@ -48,6 +48,7 @@ cmake -S "$repo_dir" -B "$build" -G Ninja \
     -DPSPRECOMP_GENERATED_OPT_LEVEL="${GENERATED_OPT:-2}" \
     -DPSPRECOMP_AOT_PRESERVE_NONE="${PRESERVE_NONE:-ON}" \
     -DPSPRECOMP_AOT_MIRRORED_WINDOW="${MIRRORED_WINDOW:-ON}" \
+    -DPSPRECOMP_AOT_TYPED_GUEST_MEMORY="${TYPED_GUEST_MEMORY:-ON}" \
     -DPSPRECOMP_AOT_PRODUCTION_FASTPATHS=ON -DPORTMASTER_PGO_FLAGS="$pgo_flags" \
     -DCMAKE_PROJECT_Sparta_INCLUDE="$repo_dir/packaging/portmaster/pgo.cmake" | tee "$work/configure.log"
 # A build without the renderer or without music would configure fine; refuse it.

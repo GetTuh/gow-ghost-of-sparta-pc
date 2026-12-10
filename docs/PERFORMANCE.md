@@ -252,6 +252,10 @@ With the window, every guest access was `add`, `and 0x1FFFFFFF`, `ldr`. Portable
 
 **State after the night:** first fight ~28 fps, game thread ~29.7 ms, GPU ~29.5 ms, list thread close behind. The GPU and the game thread are now level; the next gains need both.
 
+### Item 4 again: guest word accesses of their own type (2026-12-10)
+
+Item 4's goal (guest registers kept in host registers) without rewriting generated code: PortableKit 0e31ad9 (`PSPRECOMP_AOT_TYPED_GUEST_MEMORY`, on in the PortMaster build; `TYPED_GUEST_MEMORY=OFF scripts/build_portmaster.sh` leaves it out) makes each guest word access an access of an enum type, which strict aliasing keeps apart from `AllegrexContext`. arm64, units 0003 / 0180: instructions −15% / −7%, stack traffic about halved. Byte and halfword accesses must stay byte copies: with types of their own too, the console build crashed entering the fight (a halfword load moved above the word store it reads), while the x86-64 byte check passed. Smart Pro, alternating runs, profile `sparta-tb.profdata`: game thread 28.4 / 28.9 / 29.5 / 28.2 → **26.2 / 26.7 / 27.1 ms** (a fourth run, 29.7, had its GPU time jump too); fps ~28.2 → ~29.1.
+
 ### 5. Small per-draw costs
 
 From the profiles, each worth a few tenths of a millisecond:
