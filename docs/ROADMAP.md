@@ -20,3 +20,9 @@ Every pipeline and render target uses one sample (`VK_SAMPLE_COUNT_1_BIT` in `ho
 - **Off** (default).
 - **FXAA**: **done** (PortableKit `0fafbdb`). The game's frame is copied into a sampled image at the internal resolution, smoothed by `host/gpu/shaders/fxaa.frag` (this project's own FXAA) into a second one, and that one is scaled to the window. Tested on the Mac: on the same cutscene frame at ×1, only edges change. **Not measured:** its GPU cost on the phone (one copy and one full-screen pass at the internal resolution a frame).
 - **MSAA ×2/×4**: multisampled render targets, resolved before the game's framebuffer is read back, extracted as a texture or presented. Smoother geometry edges, but it touches every render pass, the framebuffer extracts and the write-back to guest memory, and costs a lot of memory bandwidth on phones. Only after FXAA, and only if the edges still bother.
+
+## TrimUI Smart Pro to-do
+
+- ~~Find the late-game freeze~~ (fixed 2026-12-10): the PowerVR driver leaks kernel memory for every GPU timestamp query, about 330 KB a second, which used up the free RAM in some 15 minutes. Timestamps are off on that driver now (`SPARTA_GPU_TIMESTAMPS=1` for measuring runs).
+- **Prebaked pipelines (done for the start of the game).** The package ships `pipeline_keys.bin` and the GE8300's compiled `pipeline_cache.bin` (8.6 MB) from a Smart Pro; a first run merges them with the player's own. A fresh install's fight compiled 66 pipelines in 5.4 s of stalls without them and none with them. Still to do: refresh both from a longer playthrough (the list holds what was played on the console so far, 194 pipelines), and keep the cache in step with driver updates (a cache from another driver is dropped and the list compiles in the background instead).
+- **Vsync off** falls back to vsync on the Smart Pro (see MISSING.md).

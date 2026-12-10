@@ -92,12 +92,20 @@ const GameProfile &game() {
         // At most one flip a vblank: the game's own frame is one vblank.
         .frame_vblanks = 1,
         .flips_wait_for_vblank = true,
+        // The game steps its world by the time a frame took: with catch-up it
+        // keeps its speed while the Smart Pro gives it 20 to 34 fps. So Limit
+        // to 30 fps can hold each frame to two vblanks.
+        .half_rate_holds_flips = true,
         // Nothing in the game reads its own picture back with the CPU (the
         // pause and power-up screens draw over the last frame on the GE), so
         // the shown frame is not copied back into VRAM every flip.
         .frame_writeback = false,
         // START skips the game's pre-rendered movies.
         .start_skips_movies = true,
+        // The Sony, Santa Monica and Ready at Dawn screens take about 930
+        // flips, timed by frames, and no button skips them: run them fast up
+        // to the last one's fade.
+        .intro_fast_forward_flips = 900u,
 
         // A European console: English, confirm on cross.
         .system_language = 1u,

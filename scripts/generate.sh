@@ -44,8 +44,12 @@ mkdir -p "$analysis_dir" "$repo_dir/generated"
 # control arrives from outside a block, so the compiler can optimize across
 # instructions, and --return-hints lets a return test its same-unit callers
 # before dispatching (docs/PERFORMANCE.md); SPARTA_DENSE_ENTRIES=1 generates
-# the old way, an entry at every word.
+# the old way, an entry at every word. --function-copies gives small functions
+# called from other units a C++ function of their own, entered without the
+# unit's prologue and dispatcher (docs/PERFORMANCE.md); SPARTA_FUNCTION_COPIES=0
+# leaves it out.
 sparse="--sparse-entries --return-hints"
+[[ "${SPARTA_FUNCTION_COPIES:-1}" == 1 ]] && sparse+=" --function-copies"
 [[ "${SPARTA_DENSE_ENTRIES:-0}" == 1 ]] && sparse=
 "$build_dir/portablekit/psp_recomp" "$elf" --auto "$repo_dir/generated" ${sparse}
 

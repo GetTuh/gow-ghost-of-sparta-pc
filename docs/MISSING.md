@@ -41,6 +41,10 @@ Two of the game's 206 imports (`SPARTA_LIST_STUBS=1`): `LoadExecForUser::sceKern
 
 The game's frame loop waits on nothing but the GE. PortableKit runs a display list instantly, so without the profile's `flips_wait_for_vblank` the game flips about ten times a vblank and the busy clock then holds it for 100 ms. The cap fixes the symptom; a model of the GE's own time would fix the cause.
 
+### Vsync off on the TrimUI Smart Pro
+
+Turning Vsync off in the menu froze the game: the PowerVR driver, drawing through VK_KHR_display, refused every new swapchain (`VK_ERROR_OUT_OF_DEVICE_MEMORY`) and the renderer retried each frame. The renderer now retries once without the old swapchain and then falls back to vsync, so the game goes on, but with vsync still on. Starting with `video.present_mode=immediate` or `mailbox` in settings.ini also comes up with vsync, and no fallback message is printed. Which modes the display surface lists has not been checked. Keep Vsync on there.
+
 ### Downloadable content
 
 The game probes `ms0:/PSP/GAME/UCUS98737/dlcarena.EDAT` and `dlccostume.EDAT` and carries on without them. EDAT is not supported.
