@@ -228,6 +228,11 @@ Those exclusions keep the run exact. The first version also copied functions tha
 Smart Pro, first fight, new PGO profile, three alternating pairs: game thread 35.5 / 37.6 / 39.7 → **34.0 / 33.3 / 34.2 ms**, fps 21.6 → 22.3 average. The source grows from 100 to ~120 MB.
 
 Tried and dropped the same night: copies that also take in the functions they call within their own unit (a goto, as in the unit, with each `jr` counting a local transfer and testing the copy's return points, so still byte-identical on x86-64). 7,136 copies and 86% of cross-unit call traffic instead of 60%, but the code grows to 143 MB and the Smart Pro got slower: game thread 37.7 / 32.7 / 38.0 vs 34.4 / 33.1 / 33.2 ms alternating, with a new PGO profile. Duplicated callees cost more in the instruction cache than the entries save.
+Retested on a freshly booted console, same result (32.1 / 33.0 / 32.3 vs 30.4 / 30.9 / 31.1 ms). Smaller copies (at most 64 instructions: 4,706 copies, 56% of the traffic, 111 MB of source) are slower too: 33.3 / 35.3 / 31.8 vs 31.2 / 31.0 / 31.8 ms. 256 instructions stays.
+
+### A freshly booted console is much faster (2026-12-10)
+
+After a reboot in the night (03:26), the same installed build ran the first fight at **28.3–29.2 fps, game thread ~31 ms, GPU ~27 ms**, against 22–23 fps, ~34 ms and ~33 ms in the hours before; it stayed there over 13 runs and 62 °C. So whatever slowed the console before was not heat, and not the build. Not found yet. Candidates: something left behind by the many runs before (GPU driver memory, kernel memory fragmentation; the run before the reboot also hung the console), or a long-running process. `meminfo-0400.txt` and `gpustate-0400.txt` in `sparta-dev` on the console are the fresh-boot state to compare with. Until it is explained, **reboot the console before a series of benchmarks**, and compare builds only within one series.
 
 ### 5. Small per-draw costs
 
