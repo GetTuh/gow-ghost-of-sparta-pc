@@ -234,6 +234,14 @@ Retested on a freshly booted console, same result (32.1 / 33.0 / 32.3 vs 30.4 / 
 
 After a reboot in the night (03:26), the same installed build ran the first fight at **28.3–29.2 fps, game thread ~31 ms, GPU ~27 ms**, against 22–23 fps, ~34 ms and ~33 ms in the hours before; it stayed there over 13 runs and 62 °C. So whatever slowed the console before was not heat, and not the build. The likely cause is the test harness itself: the console's Remote Terminal never reaps the shell of a finished command, and the benchmarks polled it every 10 s for about 12 hours (69 zombies 38 minutes after the reboot; about 2,000 lagged the console once before, and the run before this reboot hung it). Not proven: no count was taken before the reboot. A benchmark series now runs on the console in one script (`series.sh` in `sparta-dev`), started with one call and polled once a minute. `meminfo-0400.txt` and `gpustate-0400.txt` there are the fresh-boot state, in case it is something else. **Reboot the console before a series of benchmarks**, and compare builds only within one series.
 
+### Where the fight's time goes now, and fewer copies on the list thread (2026-12-10)
+
+A profile of the fight on the freshly booted Smart Pro (function-copies build): the GE display-list thread is the busiest (~88% of a core), then the game thread (~77%), the render thread (~75%, `PreparedDraw::run` 59%) and the submit thread (~48%, the driver's ioctls). A third of the list thread was libc, most of it `memcpy`'s large-copy loop. Counted on x86-64 with an `LD_PRELOAD` shim that sums `memcpy`/`memmove`/`memset` bytes by caller (the PC does the same work per frame): `fill_draw_state` copied ~2.1 MB a frame (seven state blocks for each of ~950 draws), and opening a batch with `std::swap(batch_, call)` copied a whole 976-byte draw call three times (2.6 MB).
+
+PortableKit 9ba788a: the state is copied only when `state_serial_` has moved, and a batch takes the call by move. `memcpy` from the game's own code 5.5 → 1.9 MB a frame; captures and audio byte-identical; `<prefix>_FULL_DRAW_STATE=1` copies every time. Smart Pro, three alternating pairs (one console-side series): **27.0 / 27.3 / 26.9 → 28.1 / 28.0 / 27.4 fps**, game thread ~32.6 → ~31.6 ms.
+
+Left: `block_transfer` (1.35 MB a frame of guest copies the game asks for), and `vector<uint16_t>::resize` zero-filling indices that are overwritten at once (0.55 MB, 7,700 calls).
+
 ### 5. Small per-draw costs
 
 From the profiles, each worth a few tenths of a millisecond:

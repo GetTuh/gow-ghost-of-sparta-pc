@@ -13,6 +13,7 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 | Cold, out-of-line slow paths for guest memory (`PSPRECOMP_AOT_COLD_SLOW_PATHS`) | Game thread 55.5 → 43.6 ms a frame |
 | Guest memory as one host window (`PSPRECOMP_AOT_MEMORY_WINDOW`, Linux) | Game thread 40.3 → 33.6 ms: every guest load and store is one host load or store, with no compare or call |
 | Function copies (`psp_recomp --function-copies`): small functions called from other units get their own C++ function, without the unit's prologue and dispatcher | Game thread ~37.6 → ~33.8 ms. Unit entries were ~18% of game-code time; a profile by offset from the entry function found it. Leave out functions whose copy would add runtime dispatches: they move the scheduler's thread switches. |
+| Copy a draw's GE state only when it changed (PortableKit 9ba788a) | +0.8 fps. Found by counting `memcpy` bytes by caller with an `LD_PRELOAD` shim on the PC: cheaper and more exact than guessing from a profile. |
 | Display lists on their own thread (`SPARTA_PARALLEL_LISTS=1`) | 13 → 15.5 fps at the time |
 | Frame submit on its own thread (`SPARTA_SUBMIT_THREAD=1`) | The PowerVR driver blocks ~20 ms in `vkQueueSubmit`; this hides it |
 | Fewer render passes (extract-ahead copies) | GPU 36 → 33 ms. On a tiler each pass costs ~1.1 ms whatever its size. |
