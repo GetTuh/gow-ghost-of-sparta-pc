@@ -274,7 +274,13 @@ Picture: x86-64 (lavapipe) differs in 15–18 pixels at the left edge by 1/255. 
 
 **What the GPU's frame is made of** (measurement builds, not committed; first fight, pass timing on, warm console): normal 35–37 ms; every draw's scissor cut to one pixel (no pixel work) ~30 ms; every draw cut to its first triangle (almost no vertex or pixel work) ~30 ms. So vertices and pixels together are only ~6 ms: about 30 ms a frame does not depend on what is drawn. A fight frame has 17 passes (three on 0x04161800, the main target split in three by the effects that sample it, nine bloom steps, the present). Single-draw passes of a few vertices take 0.8–4.4 ms in the trace, far over the microbenchmark's 0.5 ms, and why is not known yet. The GPU clock is fixed at 700 MHz (`/sys/kernel/debug/sunxi_gpu/dump`: dvfs off), and its power-down (APM) does not happen during the fight (4 events in a 60 s run, all before it).
 
-**Next on the GPU:** find what a small pass costs in the game but not in the microbenchmark (per-pass state, descriptor updates, texture uploads between passes, the timestamps themselves).
+**Why a small pass costs more in the game: memory contention.** The pass microbenchmark beside a CPU memory copier on the Smart Pro: idle or one copying thread (2.1 GB/s), 12 passes take 6.1 ms; three copying threads (3.3 GB/s in all, the bus saturated), 12.6 ms, and 21.6 ms with copies between. In the fight the game leaves a one-thread copier 0.9–1.0 GB/s instead of 2.1, and with the copier running the game thread goes from ~28 to 38–46 ms a frame: CPU and GPU are both memory-bound. DRAM runs at its stock 1584 MT/s on 32 bits (no frequency scaling), and the 4.9 kernel has no huge pages (`CONFIG_TRANSPARENT_HUGEPAGE` and `CONFIG_HUGETLBFS` off) and no perf events.
+
+**Heat.** Sustained fighting holds the CPU at 78–81 °C; above the first trip point (70 °C) the kernel steps the CPU down to 1.6 GHz, sometimes 1.4 GHz, within ~30 s. A freshly booted, cool console fights at a steady ~30 fps (29.3–29.4 average over 30 s); a hot one at 25–27. Less CPU and memory work also means less throttling.
+
+**Threads in the fight** (PortableKit 3a691fe names them; % of one core): game code (main) 92, `pk-lists` 93, `pk-render` 74, `pk-submit` 39 (34 of it in the driver), audio 18. Profile (`tools/perf/sampler.c`): `pk-render` is 52% `VulkanRenderer::draw`, 17% the driver; `pk-lists` is 23% `GeState::execute`, 17% vertex decoding, 12% `submit_draw`, 8% `snapshot_guest_words`, 11% `memcpy`'s bulk loop (called from the draw hand-off, `submit_draw` and `GeState::execute`).
+
+**Next:** the list and render threads (more CPU than the game itself, and memory traffic that slows the GPU): a build with line information, then the hot lines of `VulkanRenderer::draw` and `GeState::execute`.
 
 ### 5. Small per-draw costs
 
