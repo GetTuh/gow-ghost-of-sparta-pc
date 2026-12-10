@@ -242,6 +242,10 @@ PortableKit 9ba788a: the state is copied only when `state_serial_` has moved, an
 
 Left: `block_transfer` (1.35 MB a frame of guest copies the game asks for), and `vector<uint16_t>::resize` zero-filling indices that are overwritten at once (0.55 MB, 7,700 calls).
 
+### mul.s without its check on AArch64 (2026-12-10)
+
+Every generated `mul.s` checked for infinity times zero, to give the PSP's NaN, 0x7FC00000 (17,914 multiplies). An AArch64 FMUL returns exactly that default NaN itself (checked on the Smart Pro's A53 for all eight signed cases: `fmul` in the scratch test), so PortableKit 898a8f0 emits `PSPRECOMP_MUL_S`, a plain multiply on AArch64 and the old check elsewhere (x86-64 gives 0xFFC00000); `PSPRECOMP_CHECKED_MUL_S` keeps the check everywhere. Each multiply stays one statement, so clang's default `-ffp-contract=on` cannot fuse it. x86-64 output unchanged (byte-identical, as it should be). Smart Pro, two series of three alternating pairs with a new PGO profile (`sparta-mul.profdata`): game thread 31.4 / 31.6 / 36.2 / 33.2 / 32.6 / 32.3 → **30.1 / 33.8 / 31.0 / 30.0 / 30.1 / 30.9 ms**, fps ~27.3 → ~28.3.
+
 ### 5. Small per-draw costs
 
 From the profiles, each worth a few tenths of a millisecond:
