@@ -262,7 +262,15 @@ A standalone Vulkan test on the Smart Pro (12 one-draw passes into one 480x272 i
 
 PortableKit a4f2fc5 samples another target directly instead of copying it (`SPARTA_NO_DIRECT_SAMPLING=1` copies as before): the passes after those four take 0.9–1.0 ms instead of 1.1–1.6 ms. The frame-level series on a hot console (fps 29 → 27 for the same build) stayed within run-to-run spread. Console captures cannot be compared byte for byte (runs are not deterministic there); they look right, and x86-64 is byte-identical.
 
-**Next on the GPU:** the main pass (120–140 draws, 130–155 k vertices, 7–14 ms) and the nine self-sampling copies.
+### Self-sampling without copies: feedback loops (2026-12-10)
+
+PortableKit (feedback loops) draws the bloom chain's self-sampling steps with `VK_EXT_attachment_feedback_loop_layout` instead of copying the target first: the target stays in `ATTACHMENT_FEEDBACK_LOOP_OPTIMAL`, its passes use loop variants of the render passes and pipelines with the feedback-loop flag, and a barrier replaces each copy. Only targets without depth (the main pass keeps its pipelines). `SPARTA_NO_FEEDBACK_LOOPS=1` copies as before. The Smart Pro's loader does not export Vulkan 1.1 functions itself: `vkGetPhysicalDeviceFeatures2` has to come from `vkGetInstanceProcAddr`, or the binary does not start.
+
+First fight, 4 + 4 alternating 60 s runs on a hot console (~69 °C): **GPU 31.6 → 30.0 ms**, every loop run below every copy run; fps 25.2 → 25.7 (heat-limited). Less than the microbenchmark's 0.44 ms a copy: the steps still end their pass for the barrier.
+
+Picture: x86-64 (lavapipe) differs in 15–18 pixels at the left edge by 1/255. The chain reads a 1-pixel filter margin that overlaps the area the same draw writes (read 256×256 at 0,0 while drawing at 256,0); a copy gives the old texel, a loop whichever the GPU wrote first. On a PSP that column is outside the texture and never read, so both are equally inexact there. No draw reads the area it writes.
+
+**Next on the GPU:** the main pass (120–140 draws, 130–155 k vertices, 7–14 ms) and the passes the loop steps still end.
 
 ### 5. Small per-draw costs
 
