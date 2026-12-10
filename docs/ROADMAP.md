@@ -23,6 +23,6 @@ Every pipeline and render target uses one sample (`VK_SAMPLE_COUNT_1_BIT` in `ho
 
 ## TrimUI Smart Pro to-do
 
-- **Find the late-game freeze (2026-12-10).** In a part reached after about nine minutes of play, the game thread took 2-10 s a frame and never went idle; it grew worse until the console stopped answering. The GPU stayed at ~21 ms and no code fell back to the interpreter. No save exists from that point. Suspect first: the game's text, drawn on the console for the first time that day (TrimUI's 8 MB system font). Needs a save near the spot and a build that can turn text drawing off.
+- ~~Find the late-game freeze~~ (fixed 2026-12-10): the PowerVR driver leaks kernel memory for every GPU timestamp query, about 330 KB a second, which used up the free RAM in some 15 minutes. Timestamps are off on that driver now (`SPARTA_GPU_TIMESTAMPS=1` for measuring runs).
 - **Prebaked pipelines.** A first visit to an area stutters while its pipelines compile (100-200 ms each on the GE8300, up to 2.4 s for a burst). Ship a pipeline key list with the port (~60 bytes a pipeline, a few hundred KB for the whole game; the driver's compiled cache, ~45 KB a pipeline, stays per device), merge it with the player's own `pipeline_keys.bin`, and compile it in the background at first launch, with an optional "prepare all shaders" step in the menu. Keys come from a full playthrough (PC or console); a key that does not match the device is only compiled when first needed, as now.
 - **Vsync off** falls back to vsync on the Smart Pro (see MISSING.md).

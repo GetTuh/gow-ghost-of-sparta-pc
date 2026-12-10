@@ -36,6 +36,7 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 - **Menu freeze with the submit thread:** a Vulkan queue must not be used from two threads at once. Drain the submit thread before anything else touches the queue, including ImGui's texture upload.
 - **Internal scale "auto"** takes the GPU from ~20 to ~95 ms a frame on a 1280×720 panel. Force 1× on small devices.
 - **Waits on the emulation thread starve the game:** a GE sync must wait as a kernel host wait, not a spin on the game's thread.
+- **A slowdown that grows until the device stops answering is memory.** On the Smart Pro the PowerVR driver leaked kernel memory with every GPU timestamp query (330 KB/s), invisible in the process's RSS: only `SUnreclaim` in /proc/meminfo grew. Watch MemAvailable over a few minutes of play, then /proc/slabinfo, and switch parts of the frame off one at a time.
 
 ## What did not pay (don't retry without a new reason)
 
