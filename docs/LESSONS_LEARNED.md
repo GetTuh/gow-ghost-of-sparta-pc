@@ -26,6 +26,7 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 | Fewer render passes (extract-ahead copies) | GPU 36 → 33 ms. On a tiler each pass costs ~1.1 ms whatever its size. |
 | Shader variants (specialization constants for the fragment and vertex shaders) | GPU 34 → 29.5 ms |
 | Precise image barriers (each layout change waits only for the stages it needs, not all commands) | GPU 38.4 → 32.6 ms. Full barriers serialize a tiler's passes. |
+| Fewer barriers: one batched barrier around a target's extracts, and no restore-then-sample round trips (PortableKit bfca9ea, 6dc91e4) | GPU 25.7 → 23.8 ms, fps 28.7 → 29.8. On the GE8300 every `vkCmdPipelineBarrier` drains the GPU (~0.17 ms) whatever it covers: trace every barrier in a frame (a printf in `transition()`) and count them, as with passes. |
 
 ## Fixes worth knowing
 
