@@ -25,10 +25,11 @@ export SPARTA_HALF_RATE="${SPARTA_HALF_RATE:-0}"
 # blocks in vkQueueSubmit for about half a frame, which then overlaps the
 # recording of the next one (first fight 24.3 to 24.6 fps).
 export SPARTA_SUBMIT_THREAD="${SPARTA_SUBMIT_THREAD:-1}"
-# Display lists on a thread of their own, beside the game. The black triangles
-# once blamed on it were the display blending by the picture's alpha, since
-# fixed. Off until it has been played more; 1 turns it on.
-export SPARTA_PARALLEL_LISTS="${SPARTA_PARALLEL_LISTS:-0}"
+# Display lists on a thread of their own, beside the game: every benchmark
+# and play test on the Smart Pro runs this way. The black triangles once
+# blamed on it were the display blending by the picture's alpha, since fixed.
+# 0 runs them on the game's thread.
+export SPARTA_PARALLEL_LISTS="${SPARTA_PARALLEL_LISTS:-1}"
 # The PSP's own resolution: "auto" picks a multiple of it for the 1280x720
 # panel, which this GPU cannot draw in time.
 export SPARTA_INTERNAL_SCALE="${SPARTA_INTERNAL_SCALE:-1}"

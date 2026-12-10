@@ -42,6 +42,7 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 
 ## How to work
 
+- **Short console runs (2026-12-10):** the opening screens run fast, so input-script frames are not seconds. Ghost of Sparta: cross at frames 900 (title), 1140 (New Game), 1200 (Normal), Start at 1380 (skips the movie), cross every 60 frames from 1440; the fight is under way by 1560. 60 s runs give ~30 s of fight numbers. Read the frames off a log (draw counts per second show menu, movie and fight) instead of guessing seconds.
 - **Reboot the device before a benchmark series.** After hours of runs the Smart Pro ran the same build at 22 fps; freshly booted, 28.5 fps (not heat; most likely zombie shells from polling its remote terminal: poll rarely, run series on the device). Compare builds only within one series, alternating.
 - **Compare like with like.** Run the old and new builds back to back, the same binary with an off switch where possible. A warm device (65 °C+) loses ~1 fps, and single runs vary by ±1 fps.
 - **Correctness first, on the PC.** A scripted run with captures every N frames plus an audio dump (`SPARTA_AUDIO_DUMP`) must be byte-identical with and without the change. The game is deterministic there, so any difference is a bug: it caught a code-rewrite bug that looked fine on screen.
