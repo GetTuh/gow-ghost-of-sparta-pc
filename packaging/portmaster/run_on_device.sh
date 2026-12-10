@@ -17,10 +17,10 @@ export SPARTA_VULKAN_DISPLAY=1
 # A Cortex-A53 cannot hold the game's 60 frames a second: record Vulkan on a
 # thread of its own (the driver spends much of its time in the kernel), let
 # the game's clock follow real time so it drops frames as on a PSP instead of
-# slowing down, and draw every frame it makes. Each can be overridden.
+# slowing down. Each can be overridden. Limit to 30 fps is left to the
+# menu: setting SPARTA_HALF_RATE here would lock that row.
 export SPARTA_RENDER_THREAD="${SPARTA_RENDER_THREAD:-1}"
 export SPARTA_CATCH_UP="${SPARTA_CATCH_UP:-1}"
-export SPARTA_HALF_RATE="${SPARTA_HALF_RATE:-0}"
 # The frame's submit and present on a thread of their own: the PowerVR driver
 # blocks in vkQueueSubmit for about half a frame, which then overlaps the
 # recording of the next one (first fight 24.3 to 24.6 fps).
