@@ -270,7 +270,9 @@ First fight, 4 + 4 alternating 60 s runs on a hot console (~69 °C): **GPU 31.6 
 
 Picture: x86-64 (lavapipe) differs in 15–18 pixels at the left edge by 1/255. The chain reads a 1-pixel filter margin that overlaps the area the same draw writes (read 256×256 at 0,0 while drawing at 256,0); a copy gives the old texel, a loop whichever the GPU wrote first. On a PSP that column is outside the texture and never read, so both are equally inexact there. No draw reads the area it writes.
 
-**Next on the GPU:** the main pass (120–140 draws, 130–155 k vertices, 7–14 ms) and the passes the loop steps still end.
+**Not possible: the chain in one pass.** With a subpass self-dependency and a barrier between draws, twelve sampling draws in one pass take 1.0 ms instead of 7.1 ms, but the GE8300 driver does not honour the barrier: a test chain (each 64-pixel band reads the band to its left) is right only where tiles happen to be drawn in order, and wrong in the last tile row (it reads the cleared image). Each step has to stay its own pass.
+
+**Next on the GPU:** the main pass (120–140 draws, 130–155 k vertices, 7–14 ms).
 
 ### 5. Small per-draw costs
 
