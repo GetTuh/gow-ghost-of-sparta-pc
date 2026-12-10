@@ -37,7 +37,7 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 
 ## How to work
 
-- **Reboot the device before a benchmark series.** After hours of runs the Smart Pro ran the same build at 22 fps; freshly booted, 28.5 fps (not heat). Compare builds only within one series, alternating.
+- **Reboot the device before a benchmark series.** After hours of runs the Smart Pro ran the same build at 22 fps; freshly booted, 28.5 fps (not heat; most likely zombie shells from polling its remote terminal: poll rarely, run series on the device). Compare builds only within one series, alternating.
 - **Compare like with like.** Run the old and new builds back to back, the same binary with an off switch where possible. A warm device (65 °C+) loses ~1 fps, and single runs vary by ±1 fps.
 - **Correctness first, on the PC.** A scripted run with captures every N frames plus an audio dump (`SPARTA_AUDIO_DUMP`) must be byte-identical with and without the change. The game is deterministic there, so any difference is a bug: it caught a code-rewrite bug that looked fine on screen.
 - **GPU synchronization:** run the PC build under `VK_LAYER_KHRONOS_validation` with synchronization validation (`VK_KHRONOS_VALIDATION_VALIDATE_SYNC=true`). Plant a deliberate hazard once to prove the layer is really checking.
