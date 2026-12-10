@@ -207,6 +207,17 @@ PortableKit's `PSPRECOMP_AOT_MEMORY_WINDOW` (CMake option, Linux and Android onl
 
 Every image layout transition in the renderer was a barrier from all commands to all commands. PortableKit now gives each one the stages and accesses of its layouts (`<prefix>_FULL_BARRIERS=1` restores the old ones). Synchronization validation on x86-64 reports nothing over 240 s of play and catches a planted missing barrier. On the TrimUI Smart Pro, the same binary alternated: GPU 37.6 / 39.1 → 32.2 / 32.9 ms a frame, fps 22.1 → 23.05 average. The game thread (~34 ms) is the limit again.
 
+### The game thread and the vblank (2026-12-10)
+
+In the first fight on the Smart Pro the game thread works ~34–35 ms a frame, but frames take ~44 ms: the game syncs to the 60 Hz vblank, so a frame that needs slightly more than 33.3 ms waits for the third vblank (20 fps), and the fight runs at a 22–23 fps mix. Game-thread time is therefore the measure to watch; fps will jump once it is reliably under ~33 ms, not before.
+
+Tried on the game thread, 2026-12-10, each with byte-identical captures and audio on x86-64:
+
+- **-O3 for the generated units** (`GENERATED_OPT=3 scripts/build_portmaster.sh`): no better (22.15 vs 22.85 fps alternating). -O2 stays.
+- **32 KiB units instead of 16** (psp_recomp's unit span): only 3% of cross-unit calls become in-unit ones; not built.
+- **Unit entries in clang's `preserve_none` convention** (PortableKit `PSPRECOMP_AOT_PRESERVE_NONE`, on in the PortMaster build; needs code generated after PortableKit 80f2ad4): entry prologue 43 → 37 instructions; median game thread 35.25 → 34.65 ms over four alternating pairs, within noise. Kept: identical output, cheaper calls.
+- About 18% of the game thread's time in generated code is within the first 0x200 bytes of the units' entry functions: the prologue and the entry switch, paid on every guest call into another unit. Cheaper unit entries (smaller functions per guest function, or per-entry trampolines) are the largest CPU item left.
+
 ### 5. Small per-draw costs
 
 From the profiles, each worth a few tenths of a millisecond:
