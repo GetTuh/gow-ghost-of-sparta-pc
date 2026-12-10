@@ -44,6 +44,9 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 - **Pinning threads to cores, a higher CPU clock** (2.0 GHz): almost nothing.
 - **Wider function copies** that duplicate same-unit callees into each copy: more calls covered, but the larger code was slower on the A53. Code size matters there.
 - **A render thread** without a submit thread: correct, no gain on its own.
+- **A higher priority for the game thread** (nice -10): 32.1 against 31.4 fps, within the noise between identical runs.
+- **Predicting each pass's render area** from the last frame: no change (31.5 against 31.5 fps).
+- **Native replacements for hot game functions:** a fight profile per guest function (a build with `-gline-tables-only` for the generated units, then each sample's source line mapped to its `L_XXXXXXXX` label) finds no hot loop. The top 10 game functions are 16% of the game thread, the top 100 are 45%, and the hottest is 2.9%. They are object-list walks, flag tests, virtual calls and a 3x3 matrix multiply (1.2%). Rewriting functions by hand cannot pay off when the time is spread this thin.
 
 ## How to work
 
