@@ -18,6 +18,7 @@ The framework changes live in PortableKit (`portablekit/`, the fork's `sparta` b
 | 3 | Cache of static vertices | **CPU-side cache tried in Olympus: does not pay** (see [item 3](#3-cache-of-static-vertices)); a GPU-resident one is still open | — |
 | 4 | Recompiler: guest registers in locals | **Closed: no gain on the console even with 4b** (see item 4b) (see [item 4](#4-guest-registers-in-locals-experiment-done)) | Static: more instructions and spills, not fewer |
 | 4b | Guest memory accesses without a call in them | **Done for Linux** (PortableKit `PSPRECOMP_AOT_MEMORY_WINDOW`, on in the PortMaster build) | TrimUI Smart Pro fight: game thread 40.3 → 33.6 ms a frame (−17%); x86-64: 3.06 → 2.47 ms |
+| 4c | Recompiler: function copies (`--function-copies`) | **Done** (see [Function copies](#function-copies-done-2026-12-10)) | Smart Pro fight: game thread ~37.6 → ~33.8 ms a frame |
 | 5 | Small per-draw costs in the renderer | **Partly done** (PortableKit `73a6d93`: list reads, triangle indices); **Sparta not rebuilt with it yet** | Measured in Olympus: ~0.6 ms a frame |
 
 ## Start here (state on 2026-10-15)
@@ -217,6 +218,14 @@ Tried on the game thread, 2026-12-10, each with byte-identical captures and audi
 - **32 KiB units instead of 16** (psp_recomp's unit span): only 3% of cross-unit calls become in-unit ones; not built.
 - **Unit entries in clang's `preserve_none` convention** (PortableKit `PSPRECOMP_AOT_PRESERVE_NONE`, on in the PortMaster build; needs code generated after PortableKit 80f2ad4): entry prologue 43 → 37 instructions; median game thread 35.25 → 34.65 ms over four alternating pairs, within noise. Kept: identical output, cheaper calls.
 - About 18% of the game thread's time in generated code is within the first 0x200 bytes of the units' entry functions: the prologue and the entry switch, paid on every guest call into another unit. Cheaper unit entries (smaller functions per guest function, or per-entry trampolines) are the largest CPU item left.
+
+### Function copies (done, 2026-12-10)
+
+The fix for that entry cost: `psp_recomp --function-copies` (PortableKit; on in `scripts/generate.sh`, `SPARTA_FUNCTION_COPIES=0` leaves it out). A guest function called by a fixed `jal` from another unit also gets a C++ function of its own, made of the blocks it reaches up to its `jr $ra`, with no dispatcher; cross-unit calls go to it, and the unit keeps its own blocks for every other way in. 5,600 of the 7,413 cross-unit callees qualify (at most 256 instructions; no linking branch, no call into its own unit, no `jr` through another register).
+
+Those exclusions keep the run exact. The first version also copied functions that call within their own unit; the copy calls through the runtime where the unit used a goto, every such dispatch counts towards the kernel's starvation boundary (a thread switch), and the game was scheduled differently: captures drifted from frame 600. With them left out, captures and 195 s of audio are byte-identical on x86-64.
+
+Smart Pro, first fight, new PGO profile, three alternating pairs: game thread 35.5 / 37.6 / 39.7 → **34.0 / 33.3 / 34.2 ms**, fps 21.6 → 22.3 average. The source grows from 100 to ~120 MB.
 
 ### 5. Small per-draw costs
 

@@ -12,6 +12,7 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 | PGO (`scripts/build_portmaster.sh --pgo-generate` / `--pgo-use`) | +17% fps. Re-record the profile after any change to the generated code's shape: a stale one quietly loses most of the next gain. Keep value profiling off (`-mllvm -disable-vp=true`). |
 | Cold, out-of-line slow paths for guest memory (`PSPRECOMP_AOT_COLD_SLOW_PATHS`) | Game thread 55.5 → 43.6 ms a frame |
 | Guest memory as one host window (`PSPRECOMP_AOT_MEMORY_WINDOW`, Linux) | Game thread 40.3 → 33.6 ms: every guest load and store is one host load or store, with no compare or call |
+| Function copies (`psp_recomp --function-copies`): small functions called from other units get their own C++ function, without the unit's prologue and dispatcher | Game thread ~37.6 → ~33.8 ms. Unit entries were ~18% of game-code time; a profile by offset from the entry function found it. Leave out functions whose copy would add runtime dispatches: they move the scheduler's thread switches. |
 | Display lists on their own thread (`SPARTA_PARALLEL_LISTS=1`) | 13 → 15.5 fps at the time |
 | Frame submit on its own thread (`SPARTA_SUBMIT_THREAD=1`) | The PowerVR driver blocks ~20 ms in `vkQueueSubmit`; this hides it |
 | Fewer render passes (extract-ahead copies) | GPU 36 → 33 ms. On a tiler each pass costs ~1.1 ms whatever its size. |
