@@ -32,6 +32,7 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 - **Guest registers in C++ locals** (`tools/perf/register_locals.py`), tried three times including with the memory window: static instruction counts drop up to 25%, but run time doesn't change. Static counts mislead.
 - **CPU-side cache of decoded vertices:** exact, but saves about what it costs. Skinning is the expensive part.
 - **Pinning threads to cores, a higher CPU clock** (2.0 GHz): almost nothing.
+- **Wider function copies** that duplicate same-unit callees into each copy: more calls covered, but the larger code was slower on the A53. Code size matters there.
 - **A render thread** without a submit thread: correct, no gain on its own.
 
 ## How to work

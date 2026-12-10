@@ -227,6 +227,8 @@ Those exclusions keep the run exact. The first version also copied functions tha
 
 Smart Pro, first fight, new PGO profile, three alternating pairs: game thread 35.5 / 37.6 / 39.7 → **34.0 / 33.3 / 34.2 ms**, fps 21.6 → 22.3 average. The source grows from 100 to ~120 MB.
 
+Tried and dropped the same night: copies that also take in the functions they call within their own unit (a goto, as in the unit, with each `jr` counting a local transfer and testing the copy's return points, so still byte-identical on x86-64). 7,136 copies and 86% of cross-unit call traffic instead of 60%, but the code grows to 143 MB and the Smart Pro got slower: game thread 37.7 / 32.7 / 38.0 vs 34.4 / 33.1 / 33.2 ms alternating, with a new PGO profile. Duplicated callees cost more in the instruction cache than the entries save.
+
 ### 5. Small per-draw costs
 
 From the profiles, each worth a few tenths of a millisecond:
