@@ -48,3 +48,4 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 - **Trace before guessing:** `SPARTA_TRACE_GPU_PASSES=1` (GPU time per pass and the gaps), `SPARTA_TRACE_PASSES=1` (why each pass ends), `SPARTA_TRACE_STALLS=1` (where the CPU waits).
 - **Device hygiene:** every Remote Terminal call leaves a zombie shell (thousands lag the console until a reboot). Batch commands. Never leave a test build installed as `Sparta`. Put a time limit on every wait.
 - **Know the ceiling.** PPSSPP on the same device gives 11–14 fps in game; the port is ahead of it, so the hardware sets the limit.
+- Prefetching ahead in the framebuffer snapshot (one word per 256 bytes): slower on the Smart Pro (27.2 vs 27.6 fps over three pairs). Measure each "obvious" memory trick on the device.
