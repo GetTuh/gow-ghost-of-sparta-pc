@@ -61,3 +61,5 @@ On the TrimUI Smart Pro (4× Cortex-A53, PowerVR GE8300), in the first fight, ro
 - **Device hygiene:** every Remote Terminal call leaves a zombie shell (thousands lag the console until a reboot). Batch commands. Never leave a test build installed as `Sparta`. Put a time limit on every wait.
 - **Know the ceiling.** PPSSPP on the same device gives 11–14 fps in game; the port is ahead of it, so the hardware sets the limit.
 - Prefetching ahead in the framebuffer snapshot (one word per 256 bytes): slower on the Smart Pro (27.2 vs 27.6 fps over three pairs). Measure each "obvious" memory trick on the device.
+- Tried again on 2026-12-10 with the texture key and the target comparison too: the profile share fell, fps did not (33.6 vs 33.8 over three pairs). A smaller profile share on a thread that is not the limit is not a gain. Read this list before redoing something "obvious".
+- **The game thread's code is near the A53's limit** (2026-12-10): registers, large pages and PGO are exhausted, the time is flat over thousands of functions, and the list thread is nearly as busy. Long-session drops are thermal throttling (1.0–1.4 GHz at ~80 °C), not code.

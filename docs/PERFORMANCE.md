@@ -21,6 +21,30 @@ The framework changes live in PortableKit (`portablekit/`, the fork's `sparta` b
 | 4c | Recompiler: function copies (`--function-copies`) | **Done** (see [Function copies](#function-copies-done-2026-12-10)) | Smart Pro fight: game thread ~37.6 → ~33.8 ms a frame |
 | 5 | Small per-draw costs in the renderer | **Partly done** (PortableKit `73a6d93`: list reads, triangle indices); **Sparta not rebuilt with it yet** | Measured in Olympus: ~0.6 ms a frame |
 
+## TrimUI Smart Pro: where it stands (2026-12-10, evening)
+
+**State.** First fight at 1800 MHz: ~34 fps unlimited; with "Limit to 30" a steady 30. Drops to ~22 fps in long sessions are heat: the A133P throttles to 1.0–1.4 GHz at ~80 °C, and at 1.2 GHz the game's code alone takes ~37 ms a frame. No pipeline stutter on a fresh install. Snapshot of this state: tag `smartpro-2026-12-10` in both repositories; `Sparta.snapshot-2026-12-10` on the console.
+
+**Where a frame goes** (~29 ms, fight, 1800 MHz). Game thread 88% busy: ~25 ms of recompiled game code, 3.5–5 ms waiting for the display-list thread. List thread 95% busy (GE commands 25%, vertex decode and skinning 18%, `submit_draw` 11%, framebuffer snapshot 4–6%, texture keys 4%), so a game-thread gain alone turns into waiting on it. Render thread 85% (Vulkan recording; the direct-display copy ~4 ms). The game's code is flat: the hottest function is 2.9%.
+
+**Done today.**
+- Direct display (`SPARTA_DIRECT_DISPLAY=1`, PortableKit cc6df02): the Allwinner display engine shows and scales the game's layer, with no Vulkan present. +1.7 fps at the same clock. On in the console's shortcut; not in the PortMaster package (other Allwinner devices untested).
+- Shipped pipelines (PortableKit 80a42c4): `pipeline_keys.bin` and the GE8300's `pipeline_cache.bin` beside the binary. Fresh install, first fight: 66 pipelines compiled in play (5.4 s of stalls) → none.
+- "Limit to 30 fps" holds 30; vsync off no longer freezes (still has no effect: [MISSING.md](MISSING.md)).
+- The late-game freeze: a PowerVR kernel-memory leak through GPU timestamps; timestamps off on that driver.
+- CPU clock and temperature in the perf log and overlay; `SPARTA_TRACE_STALLS` frames over 80 ms in the console's play log.
+
+**Tried and does not work (or not measurable).**
+- Guest registers in host registers (item 4): three times, no gain; the compiler already keeps a block's values in registers.
+- Large pages for guest memory: the 4.9 kernel has none.
+- A fresh PGO profile: the current one postdates the last regeneration.
+- Prefetching in the framebuffer snapshot and texture keys (PortableKit 5a433bd): the snapshot's share of the list thread fell 6.2% → 3.9%, but fps did not move (three alternating pairs: 33.6 without, 33.8 with). Earlier three pairs had it 0.4 fps slower. Neutral.
+- Faster direct-display copy: tiling the quarter turn saves 0.3 ms in a test, nothing in the game; reading the GPU's read-back memory is the cost, on the render thread, which does not limit fps.
+- Sound mixing off the game thread (~1 ms): not done; the game reads the mixer's state between calls, so it would need a join on every call.
+- Toning down effects: helps the GPU and list thread, not the game's code, which is the limit; not done (it changes the picture).
+
+**What is left.** 1–3% items only: NEON skinning on the list thread, cheaper indirect-call dispatch, sound mixing off the game thread. Heat, not code, decides the long-session frame rate; "Limit to 30" runs cooler.
+
 ## Start here (state on 2026-10-15)
 
 **Olympus (Chains of Olympus, same engine and framework) carried this work on 2026-10-15**; its [docs/PERFORMANCE.md](https://github.com/arnaldolima1/gow-chains-of-olympus-pc/blob/main/docs/PERFORMANCE.md) has the details and the phone profiles. For Sparta:
