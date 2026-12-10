@@ -83,6 +83,12 @@ while [[ ${#pending[@]} -gt 0 ]]; do
 done
 
 install -m 755 "$repo_dir/packaging/portmaster/run_on_device.sh" "$stage/run.sh"
+# The pipelines seen while the game was played on a Smart Pro: made in the
+# background from the first run on, instead of when each first appears. The
+# compiled cache is only used by the same GPU and driver (PowerVR GE8300 on a
+# TrimUI Smart Pro); other devices compile from the list.
+cp "$repo_dir/packaging/portmaster/pipeline_keys.bin" "$stage/pipeline_keys.bin"
+cp "$repo_dir/packaging/portmaster/pipeline_cache.bin" "$stage/pipeline_cache.bin"
 cp "$repo_dir/LICENSE" "$stage/licenses/Sparta-LICENSE.txt"
 cp "$repo_dir/portablekit/LICENSE" "$stage/licenses/PortableKit-LICENSE.txt"
 cp "$repo_dir/packaging/THIRD_PARTY_NOTICES.md" "$stage/licenses/THIRD_PARTY_NOTICES.md"
