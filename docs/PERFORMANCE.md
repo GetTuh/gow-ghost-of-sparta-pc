@@ -256,6 +256,14 @@ With the window, every guest access was `add`, `and 0x1FFFFFFF`, `ldr`. Portable
 
 Item 4's goal (guest registers kept in host registers) without rewriting generated code: PortableKit 0e31ad9 (`PSPRECOMP_AOT_TYPED_GUEST_MEMORY`, on in the PortMaster build; `TYPED_GUEST_MEMORY=OFF scripts/build_portmaster.sh` leaves it out) makes each guest word access an access of an enum type, which strict aliasing keeps apart from `AllegrexContext`. arm64, units 0003 / 0180: instructions −15% / −7%, stack traffic about halved. Byte and halfword accesses must stay byte copies: with types of their own too, the console build crashed entering the fight (a halfword load moved above the word store it reads), while the x86-64 byte check passed. Smart Pro, alternating runs, profile `sparta-tb.profdata`: game thread 28.4 / 28.9 / 29.5 / 28.2 → **26.2 / 26.7 / 27.1 ms** (a fourth run, 29.7, had its GPU time jump too); fps ~28.2 → ~29.1.
 
+### The GPU: what a pass costs on the GE8300 (2026-12-10)
+
+A standalone Vulkan test on the Smart Pro (12 one-draw passes into one 480x272 image): **~0.5 ms a pass, whatever its area (64x64 or 480x272) and whether it loads or stores** (so not memory bandwidth); a pass with no draw is free; a copy between passes adds 0.25–0.5 ms. Twelve draws in one pass: 0.8 ms in all. In the first fight the GPU spends ~13 ms a frame in eleven small effect passes (bloom chains, 1–2 draws each). Thirteen copies a frame: four sample *another* target (two of them full-screen), nine sample the target being drawn (a bloom chain inside one 512-wide buffer).
+
+PortableKit a4f2fc5 samples another target directly instead of copying it (`SPARTA_NO_DIRECT_SAMPLING=1` copies as before): the passes after those four take 0.9–1.0 ms instead of 1.1–1.6 ms. The frame-level series on a hot console (fps 29 → 27 for the same build) stayed within run-to-run spread. Console captures cannot be compared byte for byte (runs are not deterministic there); they look right, and x86-64 is byte-identical.
+
+**Next on the GPU:** the main pass (120–140 draws, 130–155 k vertices, 7–14 ms) and the nine self-sampling copies.
+
 ### 5. Small per-draw costs
 
 From the profiles, each worth a few tenths of a millisecond:
