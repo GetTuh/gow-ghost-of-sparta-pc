@@ -246,6 +246,12 @@ Left: `block_transfer` (1.35 MB a frame of guest copies the game asks for), and 
 
 Every generated `mul.s` checked for infinity times zero, to give the PSP's NaN, 0x7FC00000 (17,914 multiplies). An AArch64 FMUL returns exactly that default NaN itself (checked on the Smart Pro's A53 for all eight signed cases: `fmul` in the scratch test), so PortableKit 898a8f0 emits `PSPRECOMP_MUL_S`, a plain multiply on AArch64 and the old check elsewhere (x86-64 gives 0xFFC00000); `PSPRECOMP_CHECKED_MUL_S` keeps the check everywhere. Each multiply stays one statement, so clang's default `-ffp-contract=on` cannot fuse it. x86-64 output unchanged (byte-identical, as it should be). Smart Pro, two series of three alternating pairs with a new PGO profile (`sparta-mul.profdata`): game thread 31.4 / 31.6 / 36.2 / 33.2 / 32.6 / 32.3 → **30.1 / 33.8 / 31.0 / 30.0 / 30.1 / 30.9 ms**, fps ~27.3 → ~28.3.
 
+### A mirrored memory window (2026-12-10)
+
+With the window, every guest access was `add`, `and 0x1FFFFFFF`, `ldr`. PortableKit bf28ef8 (`PSPRECOMP_AOT_MIRRORED_WINDOW`, on in the PortMaster build; `MIRRORED_WINDOW=OFF scripts/build_portmaster.sh` leaves it out) reserves all 4 GiB of guest addresses and maps the 512 MiB layout eight times over the same memory (RAM is now a memfd like EDRAM), so the mask goes. The Smart Pro's kernel has no transparent huge pages, so a shared mapping costs nothing in TLB reach. x86-64 byte-identical. Smart Pro, four alternating pairs, new PGO profile (`sparta-mir.profdata`): game thread 30.7 / 30.3 / 30.1 / 31.3 → **29.3 / 29.4 / 30.1 / 30.0 ms**.
+
+**State after the night:** first fight ~28 fps, game thread ~29.7 ms, GPU ~29.5 ms, list thread close behind. The GPU and the game thread are now level; the next gains need both.
+
 ### 5. Small per-draw costs
 
 From the profiles, each worth a few tenths of a millisecond:
